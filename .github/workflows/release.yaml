@@ -12,19 +12,16 @@ jobs:
     strategy:
       matrix:
         include:
-          - { os: ubuntu-latest, target: x86_64-unknown-linux-musl }
-          - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl }
-          - { os: macos-latest, target: aarch64-apple-darwin }
-          - { os: macos-latest, target: x86_64-apple-darwin }
-    runs-on: ${{ matrix.os }}
+          - { os: linux-x64, target: x86_64-unknown-linux-musl }
+          - { os: orin, target: aarch64-unknown-linux-musl }
+          - { os: apple-silicon, target: aarch64-apple-darwin }
+          - { os: apple-silicon, target: x86_64-apple-darwin }
+    runs-on: [self-hosted, "${{ matrix.os }}"]
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@1.99.1
-        with:
-          targets: ${{ matrix.target }}
-      - if: contains(matrix.target, 'musl')
-        run: sudo apt-get update && sudo apt-get install -y musl-tools
-      - run: cargo build --release --target ${{ matrix.target }}
+      - run: rustup toolchain install 1.99.1 --profile minimal --target "${{ matrix.target }}" --no-self-update
+      # musl-tools is installed on both Linux machines.
+      - run: cargo +1.99.1 build --release --target ${{ matrix.target }}
       - run: tar -czf haikufetch-${{ matrix.target }}.tar.gz -C target/${{ matrix.target }}/release haikufetch
       - uses: actions/upload-artifact@v4
         with:
@@ -33,7 +30,7 @@ jobs:
 
   publish:
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux-x64]
     steps:
       - uses: actions/download-artifact@v4
         with:
